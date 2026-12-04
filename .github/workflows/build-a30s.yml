@@ -1,43 +1,93 @@
-- name: Package AnyKernel3 ZIP
-     run: |
-       ls -lh out/arch/arm64/boot/Image
-       git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-       cp out/arch/arm64/boot/Image AnyKernel3/Image
-       cat << 'EOF' > AnyKernel3/anykernel.sh
-       # AnyKernel3 Ramdisk Mod Script
-       # osm0sis @ xda-developers
+name: Build NetHunter Kernel A30s
 
-       properties() { '
-       kernel.string=Kali NetHunter Kernel for Galaxy A30s (SM-A307x)
-       do.devicecheck=0
-       do.modules=0
-       do.systemless=1
-       do.cleanup=1
-       do.cleanuponabort=0
-       device.name1=
-       device.name2=
-       supported.versions=
-       supported.patchlevels=
-       '; }
+on:
+  workflow_dispatch:
 
-       if [ -e /dev/block/platform/13500000.dwmmc0/by-name/BOOT ]; then
-         block=/dev/block/platform/13500000.dwmmc0/by-name/BOOT;
-       elif [ -e /dev/block/platform/13500000.dwmmc0/by-name/boot ]; then
-         block=/dev/block/platform/13500000.dwmmc0/by-name/boot;
-       elif [ -e /dev/block/by-name/boot ]; then
-         block=/dev/block/by-name/boot;
-       else
-         block=auto;
-       fi;
-       is_slot_device=0;
-       ramdisk_compression=auto;
-       patch_vbmeta_flag=auto;
+jobs:
+  build:
+    runs-on: ubuntu-22.04
 
-       . tools/ak3-core.sh;
+    steps:
+      - name: Checkout Kernel Source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
-       split_boot;
-       flash_boot;
-       EOF
-       cd AnyKernel3
-       rm -rf .git README.md
-       zip -r9 ../NetHunter-A30s-Kernel.zip *
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python2 python3 cpio binutils-aarch64-linux-gnu
+
+      - name: Clone Proton Clang 13 Toolchain
+        run: |
+          rm -rf toolchain
+          git clone --depth=1 https://github.com/kdrag0n/proton-clang.git toolchain/
+
+      - name: Build Kernel for A30s (SM-A307x)
+        run: |
+          find firmware -name '*.ihex' -exec sed -i 's/\r$//' {} +
+          export KBUILD_BUILD_USER="HieuNguyxn"
+          export KBUILD_BUILD_HOST="Eureka.org"
+          export ARCH=arm64
+          export LOCALVERSION="-NetHunter-A30s"
+          export PLATFORM_VERSION=11
+          make O=out ARCH=arm64 exynos7885-a30s_defconfig
+          PATH="$(pwd)/toolchain/bin:${PATH}" \
+            make -j$(nproc --all) O=out \
+            LLVM=1 \
+            OBJCOPY=/usr/bin/aarch64-linux-gnu-objcopy \
+            CROSS_COMPILE=aarch64-linux-gnu-
+
+      - name: Package AnyKernel3 ZIP
+        run: |
+          ls -lh out/arch/arm64/boot/Image
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          cp out/arch/arm64/boot/Image AnyKernel3/Image
+          cat << 'EOF' > AnyKernel3/anykernel.sh
+          # AnyKernel3 Ramdisk Mod Script
+          # osm0sis @ xda-developers
+
+          properties() { '
+          kernel.string=Kali NetHunter Kernel for Galaxy A30s (SM-A307x)
+          do.devicecheck=0
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=
+          device.name2=
+          supported.versions=
+          supported.patchlevels=
+          '; }
+
+          if [ -e /dev/block/platform/13500000.dwmmc0/by-name/BOOT ]; then
+            block=/dev/block/platform/13500000.dwmmc0/by-name/BOOT;
+          elif [ -e /dev/block/platform/13500000.dwmmc0/by-name/boot ]; then
+            block=/dev/block/platform/13500000.dwmmc0/by-name/boot;
+          elif [ -e /dev/block/by-name/boot ]; then
+            block=/dev/block/by-name/boot;
+          else
+            block=auto;
+          fi;
+          is_slot_device=0;
+          ramdisk_compression=auto;
+          patch_vbmeta_flag=auto;
+
+          . tools/ak3-core.sh;
+
+          split_boot;
+          flash_boot;
+          EOF
+          cd AnyKernel3
+          rm -rf .git README.md
+          zip -r9 ../NetHunter-A30s-Kernel.zip *
+
+      - name: Upload Flashable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetHunter-A30s-Kernel
+          path: |
+            NetHunter-A30s-Kernel.zip
+            out/arch/arm64/boot/Image
+            out/arch/arm64/boot/dtb.img
+            out/arch/arm64/boot/dtbo.img
