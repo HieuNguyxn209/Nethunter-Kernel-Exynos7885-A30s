@@ -29,9 +29,10 @@ SELINUX_STATUS=""
 ONEUI3=0
 GCC_ARM64_FILE=aarch64-linux-gnu-
 
-# Export Telegram variables
-CHAT_ID=-1001207057155
-BOT_TOKEN=5068662666:AAGZPHd5Gj6eOrJS2QyR0MzHmW03Ngq41vk
+CHAT_ID=""
+BOT_TOKEN=""
+REV="15"
+SCHEDULER="HMP"
 
 # Export commands
 export KBUILD_BUILD_USER=Eureka
@@ -514,21 +515,8 @@ PROCESSES() {
 }
 
 ENTER_VERSION() {
-	# Enter kernel version for this build.
-	REV="$(grep -Po 'Eureka R\K[^*]+' kernel_zip/anykernel/version)"
-	echo " ${ON_BLUE}Current Kernel Version: $REV ${STD}"
-	echo " "
-	read -p " ${GREEN}Please type kernel version without 'R' (E.g: $REV) : " rev
-	if [ "${rev}" == "" ]; then
-		REV="$REV-$((RANDOM % 999))"
-		echo " "
-		echo " Using '$REV' as test version ${STD}"
-	else
-		REV=$rev
-		echo " "
-		echo " Version = $REV ${STD}"
-	fi
-	sleep 1
+	REV="15"
+	echo " Using version = $REV ${STD}"
 }
 
 USER() {
@@ -631,39 +619,7 @@ SELINUX() {
 }
 
 TELEGRAM_UPLOAD() {
-	# Telegram functions.
-	function tg_sendText() {
-		curl -s "https://api.telegram.org/bot$BOT_TOKEN/sendMessage" \
-		-d "parse_mode=html" \
-		-d text="${1}" \
-		-d chat_id=$CHAT_ID \
-		-d "disable_web_page_preview=true"
-	}
-	function tg_sendFile() {
-		curl -s "https://api.telegram.org/bot$BOT_TOKEN/sendDocument" \
-		-F parse_mode=markdown \
-		-F chat_id=$CHAT_ID \
-		-F document=@${1} \
-		-F "caption=$POST_CAPTION"
-	}
-
-	if [ "${BUILD_NO}" == "1" ]; then
-		for files in ./kernel_zip/aroma/*.zip; do
-			MODEL="$(echo "$files" | grep -Po $REV'_\K[^*_]+')"
-			POST_CAPTION="Eureka R$REV for $MODEL (AROMA)"
-			tg_sendFile "$files" > /dev/null
-			sleep 2
-		done
-	else
-		POST_CAPTION="$CODENAME kernel R"$REV"$ANDROID_VAR"
-
-		echo " "
-		echo " ${ON_BLUE}Uploading to Telegram ${STD}"
-		echo " "
-
-		# Upload anykernel zip
-		tg_sendFile "kernel_zip/anykernel/$ZIPNAME" > /dev/null
-	fi
+	echo " ${BLUE}Telegram upload skipped. ${STD}"
 }
 
 DISPLAY_ELAPSED_TIME() {
@@ -682,57 +638,20 @@ DISPLAY_ELAPSED_TIME() {
 }
 
 BUILD_ALL() {
-	if [ "${BUILD_NO}" == "" ]; then
-		export BUILD_NO=1
-	fi
-	if [ "${BUILD_NO}" == "1" ]; then
-		clear
-		TOOLCHAIN
-		clear
-		CLANG_CLEAN
-		sleep 1
-		clear
-		PROCESSES
-		clear
-		ENTER_VERSION
-		clear
-		USER
-		clear
-		SELINUX
-		OS_MENU
-		clear
-		# Generate all default DTBs in advance.
-		DTB_GENERATOR 0 0
-		DTB_GENERATOR 1 0
-		DTB_GENERATOR 0 3
-		DTB_GENERATOR 1 3
-	fi
-	clear
-	SM_A105X
-	COMMON_STEPS
-	SM_A205X
-	COMMON_STEPS
-	SM_A202X
-	COMMON_STEPS
-	SM_A305X
-	COMMON_STEPS
+	export BUILD_NO=1
+	export SCHEDULER=HMP
+	TOOLCHAIN
+	CLANG_CLEAN
+	ENTER_VERSION
+	USER="HieuNguyxn"
+	export KBUILD_BUILD_USER="$USER"
+	ANDROID_VAR="AOSP Android 11/12 (R vendor)"
+	ANDROID=r
+	AND_VER=11
+	ONEUI3=1
+
 	SM_A307X
 	COMMON_STEPS
-	SM_A405X
-	COMMON_STEPS
-	rm -rf kernel_zip/aroma/dtb/aosp/enf/default
-	rm -rf kernel_zip/aroma/dtb/aosp/perm/default
-	if [ -e "arch/arm64/boot/dts/exynos/dtb/exynos7885.dts.bak" ]; then
-		rm arch/arm64/boot/dts/exynos/dtb/exynos7885.dts
-		mv arch/arm64/boot/dts/exynos/dtb/exynos7885.dts.bak arch/arm64/boot/dts/exynos/dtb/exynos7885.dts
-	fi
-	rm -rf kernel_zip/aroma/dtb/oneui3/enf/default
-	rm -rf kernel_zip/aroma/dtb/oneui3/perm/default
-	if [ -e "arch/arm64/boot/dts/exynos/dtb/exynos7885.dts.bak" ]; then
-		rm arch/arm64/boot/dts/exynos/dtb/exynos7885.dts
-		mv arch/arm64/boot/dts/exynos/dtb/exynos7885.dts.bak arch/arm64/boot/dts/exynos/dtb/exynos7885.dts
-	fi
-	TELEGRAM_UPLOAD
 	DISPLAY_ELAPSED_TIME
 }
 
@@ -753,7 +672,8 @@ COMMON_STEPS() {
 	ZIPPIFY
 	sleep 1
 	if [ "${BUILD_NO}" == "1" ]; then
-		AROMA
+		#AROMA
+		true
 	fi
 	sleep 1
 	echo " "
